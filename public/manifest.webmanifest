@@ -1,0 +1,14 @@
+{
+  "name": "Costos del Local",
+  "short_name": "Costos Local",
+  "description": "Control de alquiler, servicios y pagos compartidos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8faf8",
+  "theme_color": "#1F4D2E",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
