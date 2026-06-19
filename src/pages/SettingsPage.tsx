@@ -17,15 +17,11 @@ export default function SettingsPage() {
   const qc = useQueryClient()
 
   const [rent, setRent] = useState('')
-  const [dueDay, setDueDay] = useState('')
-  const [lateFee, setLateFee] = useState('')
   const [businessDrafts, setBusinessDrafts] = useState<Record<string, { name: string; responsible_name: string; color: string }>>({})
 
   useEffect(() => {
     if (settings) {
       setRent(String(settings.current_total_rent))
-      setDueDay(String(settings.payment_due_day))
-      setLateFee(String(settings.late_fee_percentage * 100))
     }
   }, [settings])
 
@@ -33,8 +29,6 @@ export default function SettingsPage() {
     e.preventDefault()
     await updateSettings.mutateAsync({
       current_total_rent: Number(rent),
-      payment_due_day: Number(dueDay),
-      late_fee_percentage: Number(lateFee) / 100,
     })
     toast.success('Guardado')
   }
@@ -105,17 +99,6 @@ export default function SettingsPage() {
               <Label htmlFor="rent" className="text-[13px]">Alquiler total</Label>
               <Input id="rent" inputMode="numeric" value={rent} onChange={(e) => setRent(e.target.value)} />
               <div className="text-[12px] text-muted-foreground">Actual: {formatARS(settings?.current_total_rent ?? 0)}</div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="late-fee" className="text-[13px]">Recargo por mora</Label>
-              <div className="flex items-center gap-2">
-                <Input id="late-fee" type="number" min={0} max={100} step="0.1" value={lateFee} onChange={(e) => setLateFee(e.target.value)} />
-                <span className="text-sm text-muted-foreground">%</span>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="due" className="text-[13px]">Día de vencimiento</Label>
-              <Input id="due" type="number" min={1} max={28} value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
             </div>
             <Button type="submit" size="sm" disabled={updateSettings.isPending}>Guardar</Button>
           </form>

@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
 import { FileSpreadsheet, FileText } from 'lucide-react'
 import {
-  PieChart, Pie, Cell, ResponsiveContainer, Tooltip,
+  Cell, ResponsiveContainer, Tooltip,
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   BarChart, Bar,
 } from 'recharts'
 import { useBusinesses } from '@/hooks/usePeriods'
 import { useAllHistory } from '@/hooks/useAllHistory'
 import { computeBalancesByBusiness, finalAccumulated } from '@/lib/balances'
-import { formatARS, formatMonth } from '@/lib/formatters'
+import { formatARS } from '@/lib/formatters'
 import { exportToExcel, exportToPDF } from '@/lib/exports'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -19,41 +19,6 @@ const CHART_COLORS = ['#18181b', '#71717a', '#a1a1aa', '#d4d4d8']
 export default function ReportsPage() {
   const { data: businesses } = useBusinesses()
   const { data: history, isLoading } = useAllHistory()
-
-  const lastPeriod = useMemo(() => {
-    if (!history?.periods.length) return null
-    const sorted = [...history.periods].sort((a, b) =>
-      b.year === a.year ? b.month - a.month : b.year - a.year,
-    )
-    return sorted[0]
-  }, [history])
-
-  const pieData = useMemo(() => {
-    if (!businesses || !history || !lastPeriod) return []
-    return businesses.map((b, i) => {
-      const c = history.charges.find((x) => x.business_id === b.id && x.period_id === lastPeriod.id)
-      return { name: b.name, value: Number(c?.total_due ?? 0), color: CHART_COLORS[i % CHART_COLORS.length] }
-    })
-  }, [businesses, history, lastPeriod])
-
-  const collectionTrend = useMemo(() => {
-    if (!history?.periods.length) return []
-    const sorted = [...history.periods].sort((a, b) =>
-      a.year === b.year ? a.month - b.month : a.year - b.year,
-    )
-    return sorted.slice(-12).map((p) => {
-      const due = history.charges
-        .filter((c) => c.period_id === p.id)
-        .reduce((acc, c) => acc + Number(c.total_due), 0)
-      const paid = history.payments
-        .filter((pay) => pay.period_id === p.id)
-        .reduce((acc, pay) => acc + Number(pay.amount), 0)
-      return {
-        month: `${String(p.month).padStart(2, '0')}/${String(p.year).slice(2)}`,
-        coverage: due > 0 ? Math.round((paid / due) * 100) : 0,
-      }
-    })
-  }, [history])
 
   const accumulatedByBiz = useMemo(() => {
     if (!businesses || !history) return []
@@ -119,53 +84,6 @@ export default function ReportsPage() {
           </Button>
         </div>
       </div>
-
-      {/* Pie */}
-      {lastPeriod && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Distribución {formatMonth(lastPeriod.year, lastPeriod.month)}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div style={{ width: '100%', height: 240 }}>
-              <ResponsiveContainer>
-                <PieChart>
-                  <Pie
-                    data={pieData} dataKey="value" nameKey="name"
-                    outerRadius={85} innerRadius={50}
-                    strokeWidth={1} stroke="#fafafa"
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {pieData.map((d, i) => <Cell key={i} fill={d.color} />)}
-                  </Pie>
-                  <Tooltip formatter={(v: number) => formatARS(v)} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Collection trend */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Cobranza mensual</CardTitle>
-          <CardDescription>% cobrado por mes (últimos 12)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div style={{ width: '100%', height: 220 }}>
-            <ResponsiveContainer>
-              <LineChart data={collectionTrend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#f4f4f5" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis unit="%" tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(v: number) => `${v}%`} />
-                <Line type="monotone" dataKey="coverage" stroke="#18181b" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Accumulated */}
       <Card>

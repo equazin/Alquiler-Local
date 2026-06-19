@@ -1,13 +1,13 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Plus, ArrowRight, ChevronRight } from 'lucide-react'
+import { Plus, ArrowRight, ChevronRight } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import {
   useBusinesses, useCurrentPeriod, usePeriodCharges, usePeriodPayments, usePeriodServices,
 } from '@/hooks/usePeriods'
 import { useAllHistory } from '@/hooks/useAllHistory'
-import { carryoverBefore } from '@/lib/balances'
 import { useSettings } from '@/hooks/useSettings'
+import { carryoverBefore } from '@/lib/balances'
 import { formatARS, formatMonth, pct } from '@/lib/formatters'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -19,8 +19,6 @@ import { CarryoverBanner } from '@/components/dashboard/CarryoverBanner'
 import { RegisterPaymentDialog } from '@/components/payments/RegisterPaymentDialog'
 import { CreatePeriodDialog } from '@/components/dashboard/CreatePeriodDialog'
 
-const AdminDashboardCharts = lazy(() => import('@/components/dashboard/AdminDashboardCharts'))
-
 export default function DashboardPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
@@ -28,7 +26,6 @@ export default function DashboardPage() {
 }
 
 function AdminDashboard() {
-  const [today] = useState(() => new Date())
   const { data: period, isLoading: lp } = useCurrentPeriod()
   const { data: businesses } = useBusinesses()
   const { data: charges } = usePeriodCharges(period?.id)
@@ -49,7 +46,7 @@ function AdminDashboard() {
         : 0
       const adjustedDue = Math.max(0, due - carryover)
       const pending = adjustedDue - paid
-      const status = calcStatus(adjustedDue, paid, settings?.payment_due_day ?? 5, period?.year, period?.month)
+      const status = calcStatus(adjustedDue, paid)
       const progress = adjustedDue > 0 ? (paid / adjustedDue) * 100 : 0
       return { business: b, due, adjustedDue, carryover, paid, pending, status, progress }
     })
@@ -57,12 +54,7 @@ function AdminDashboard() {
     const totalPaid = byBiz.reduce((a, x) => a + x.paid, 0)
     const totalProgress = totalDue > 0 ? (totalPaid / totalDue) * 100 : 0
     return { byBiz, totalDue, totalPaid, totalProgress }
-  }, [businesses, charges, payments, settings, period, history])
-
-  const overdueBusinesses = summary?.byBiz.filter((item) => item.status === 'overdue' && item.pending > 0) ?? []
-  const overdueDays = period
-    ? Math.max(0, Math.floor((today.getTime() - new Date(period.year, period.month - 1, settings?.payment_due_day ?? 5).getTime()) / 86_400_000))
-    : 0
+  }, [businesses, charges, payments, period, history])
 
   if (lp) return <DashboardSkeleton />
 
@@ -120,34 +112,6 @@ function AdminDashboard() {
           <ProgressBar value={summary?.totalProgress ?? 0} className="h-2" />
         </CardContent>
       </Card>
-
-      {overdueBusinesses.length > 0 && (
-        <Card className="border-red-200 bg-red-50/70">
-          <CardContent className="py-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-red-800">
-              <AlertTriangle className="h-4 w-4" /> Pagos vencidos · {overdueDays} días
-            </div>
-            {overdueBusinesses.map((item) => (
-              <div key={item.business.id} className="flex justify-between text-[13px]">
-                <span>{item.business.name}</span>
-                <span className="font-medium">{formatARS(item.pending)} + {formatARS(item.pending * Number(settings?.late_fee_percentage ?? 0))} mora</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {businesses && history && period && (
-        <Suspense fallback={<Skeleton className="h-52 w-full rounded-xl" />}>
-          <AdminDashboardCharts
-            businesses={businesses}
-            periods={history.periods}
-            charges={history.charges}
-            payments={history.payments}
-            currentPeriodId={period.id}
-          />
-        </Suspense>
-      )}
 
       {/* Business list */}
       <div className="space-y-2">
@@ -222,7 +186,6 @@ function BusinessDashboard() {
   const { data: charges } = usePeriodCharges(period?.id)
   const { data: payments } = usePeriodPayments(period?.id)
   const { data: services } = usePeriodServices(period?.id)
-  const { data: settings } = useSettings()
   const { data: history } = useAllHistory()
 
   const carryover = useMemo(() => {
@@ -238,10 +201,10 @@ function BusinessDashboard() {
       .reduce((a, p) => a + Number(p.amount), 0)
     const due = Number(charge?.total_due ?? 0)
     const adjustedDue = Math.max(0, due - carryover)
-    const status = calcStatus(adjustedDue, paid, settings?.payment_due_day ?? 5, period?.year, period?.month)
+    const status = calcStatus(adjustedDue, paid)
     const progress = adjustedDue > 0 ? (paid / adjustedDue) * 100 : 0
     return { charge, due: adjustedDue, paid, pending: adjustedDue - paid, status, progress }
-  }, [user, charges, payments, settings, carryover, period])
+  }, [user, charges, payments, carryover])
 
   const recentPeriods = useMemo(() => {
     if (!businessId || !history) return []
@@ -255,9 +218,9 @@ function BusinessDashboard() {
           .reduce((sum, payment) => sum + Number(payment.amount), 0)
         const previous = carryoverBefore(businessId, item, history.periods, history.charges, history.payments)
         const due = Math.max(0, Number(charge?.total_due ?? 0) - previous)
-        return { ...item, due, paid, status: calcStatus(due, paid, settings?.payment_due_day ?? 5, item.year, item.month) }
+        return { ...item, due, paid, status: calcStatus(due, paid) }
       })
-  }, [businessId, history, settings?.payment_due_day])
+  }, [businessId, history])
 
   if (lp) return <DashboardSkeleton />
 
@@ -288,11 +251,6 @@ function BusinessDashboard() {
           <div className="text-4xl font-semibold tracking-[-0.04em] tabular-nums">
             {formatARS(mine?.pending ?? 0)}
           </div>
-          {mine?.status === 'overdue' && mine.pending > 0 && (
-            <div className="text-[12px] text-red-600">
-              Recargo estimado por mora: {formatARS(mine.pending * Number(settings?.late_fee_percentage ?? 0))}
-            </div>
-          )}
           <ProgressBar value={mine?.progress ?? 0} className="h-2" />
           <div className="flex gap-4 text-[12px] text-muted-foreground">
             <span>Total {formatARS(mine?.due ?? 0)}</span>

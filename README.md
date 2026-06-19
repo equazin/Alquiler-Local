@@ -9,8 +9,7 @@ Aplicación interna para administrar el alquiler, los servicios y los pagos de c
 - Prorrateo automático del alquiler y los servicios.
 - Deuda o saldo a favor arrastrado automáticamente en los resúmenes.
 - Pagos parciales, comprobantes privados y anulaciones auditables mediante movimientos negativos.
-- Alertas de vencimiento y estimación del recargo por mora.
-- Dashboard del administrador con cobranza, alertas y gráficos.
+- Dashboard del administrador con resumen de cargos, pagos y pendientes.
 - Dashboard de cada negocio con desglose, pagos y últimos seis meses.
 - Histórico filtrable por período y negocio.
 - Configuración transaccional de porcentajes y edición de los negocios.
